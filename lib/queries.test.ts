@@ -194,4 +194,24 @@ describe('getRelationData', () => {
     expect(largeRes.isEstimatedCount).toBe(true)
     expect(largeRes.totalRows).toBe(25_000)
   })
+
+  it('chains multiple column filters with AND', async () => {
+    mockQuery
+      .mockResolvedValueOnce({ rows: [{ id: 5, email: 'alice@example.com' }] })
+      .mockResolvedValueOnce({ rows: [{ total: '1' }] })
+
+    await getRelationData({
+      structure: sampleStructure,
+      page: 1,
+      pageSize: 50,
+      filters: [
+        { column: 'id', operator: 'gt', value: '3' },
+        { column: 'email', operator: 'contains', value: 'alice' },
+      ],
+    })
+
+    const [sql, params] = mockQuery.mock.calls[0]
+    expect(sql).toContain('WHERE "id" > $1 AND CAST("email" AS text) ILIKE $2')
+    expect(params).toEqual(['3', '%alice%', 50, 0])
+  })
 })

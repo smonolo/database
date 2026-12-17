@@ -16,7 +16,7 @@ type TableExplorerProps = {
   data?: TableDataResult | null
   sortColumn?: string
   sortDir?: 'asc' | 'desc'
-  filter?: DataFilter | null
+  filters?: DataFilter[]
   includeSystem: boolean
 }
 
@@ -26,7 +26,7 @@ export function TableExplorer({
   data,
   sortColumn,
   sortDir,
-  filter,
+  filters,
   includeSystem,
 }: TableExplorerProps) {
   const { relation, columns } = structure
@@ -141,7 +141,7 @@ export function TableExplorer({
           data={data}
           sortColumn={sortColumn}
           sortDir={sortDir}
-          filter={filter}
+          filters={filters}
           includeSystem={includeSystem}
         />
       )}

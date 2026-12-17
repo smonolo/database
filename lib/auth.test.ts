@@ -5,6 +5,7 @@ import {
   getAllowedEmails,
   getBaseUrl,
   isEmailAllowed,
+  isSameOriginRequest,
   sanitizeNextPath,
   signPayload,
   timingSafeEqualStr,
@@ -183,5 +184,66 @@ describe('session and state token signing', () => {
 
     const challenge = await createPkceChallenge('test-verifier')
     expect(challenge).toMatch(/^[A-Za-z0-9_-]{43}$/)
+  })
+
+  it('validates same-origin requests across Host/APP_URL and blocks cross-site origins', () => {
+    process.env.APP_URL = 'http://localhost:3000'
+    const sameViaHost = new Request('http://0.0.0.0:3000/api/auth/logout', {
+      method: 'POST',
+      headers: {
+        host: '192.168.1.10:3000',
+        origin: 'http://192.168.1.10:3000',
+        'sec-fetch-site': 'same-origin',
+      },
+    })
+    expect(isSameOriginRequest(sameViaHost)).toBe(true)
+
+    const evilOrigin = new Request('http://localhost:3000/api/auth/logout', {
+      method: 'POST',
+      headers: {
+        host: 'localhost:3000',
+        origin: 'https://evil.example',
+      },
+    })
+    expect(isSameOriginRequest(evilOrigin)).toBe(false)
+
+    const crossSiteFetch = new Request(
+      'http://localhost:3000/api/auth/logout',
+      {
+        method: 'POST',
+        headers: {
+          host: 'localhost:3000',
+          origin: 'http://localhost:3000',
+          'sec-fetch-site': 'cross-site',
+        },
+      }
+    )
+    expect(isSameOriginRequest(crossSiteFetch)).toBe(false)
+
+    const noReferrerSameOriginForm = new Request(
+      'http://localhost:3000/api/auth/logout',
+      {
+        method: 'POST',
+        headers: {
+          host: 'localhost:3000',
+          origin: 'null',
+          'sec-fetch-site': 'same-origin',
+        },
+      }
+    )
+    expect(isSameOriginRequest(noReferrerSameOriginForm)).toBe(true)
+
+    const sandboxedCrossSiteForm = new Request(
+      'http://localhost:3000/api/auth/logout',
+      {
+        method: 'POST',
+        headers: {
+          host: 'localhost:3000',
+          origin: 'null',
+          'sec-fetch-site': 'cross-site',
+        },
+      }
+    )
+    expect(isSameOriginRequest(sandboxedCrossSiteForm)).toBe(false)
   })
 })

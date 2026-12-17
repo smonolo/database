@@ -4,6 +4,7 @@ import { buildExplorerUrl, formatNumber } from './utils'
 describe('buildExplorerUrl', () => {
   it('omits default values for clean URLs', () => {
     expect(buildExplorerUrl({})).toBe('/')
+    expect(buildExplorerUrl({ section: 'data' })).toBe('/data')
     expect(
       buildExplorerUrl({
         schema: 'public',
@@ -12,7 +13,7 @@ describe('buildExplorerUrl', () => {
         page: 1,
         pageSize: 50,
       })
-    ).toBe('/?schema=public&table=users')
+    ).toBe('/data?schema=public&table=users')
   })
 
   it('serializes sorting, pagination, and filter parameters', () => {
@@ -30,7 +31,7 @@ describe('buildExplorerUrl', () => {
         filterVal: 'active',
       })
     ).toBe(
-      '/?schema=app&table=events&tab=structure&page=3&pageSize=100&sort=created_at&dir=desc&filterCol=status&filterOp=equals&filterVal=active'
+      '/data?schema=app&table=events&tab=structure&page=3&pageSize=100&sort=created_at&dir=desc&filterCol=status&filterOp=equals&filterVal=active'
     )
   })
 
@@ -43,7 +44,16 @@ describe('buildExplorerUrl', () => {
         filterOp: 'is_null',
         filterVal: 'ignored',
       })
-    ).toBe('/?schema=public&table=users&filterCol=deleted_at&filterOp=is_null')
+    ).toBe(
+      '/data?schema=public&table=users&filterCol=deleted_at&filterOp=is_null'
+    )
+  })
+
+  it('uses dedicated paths for sections and sub params', () => {
+    expect(buildExplorerUrl({ section: 'sql' })).toBe('/sql')
+    expect(buildExplorerUrl({ section: 'roles', sub: 'login' })).toBe(
+      '/roles?sub=login'
+    )
   })
 })
 

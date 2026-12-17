@@ -14,12 +14,21 @@ vi.mock('./db', () => ({
   }),
 }))
 
+const mockClearMetadataCache = vi.fn()
+
 vi.mock('./queries', () => ({
   getRelationStructure: (...args: unknown[]) =>
     mockGetRelationStructure(...args),
+  clearMetadataCache: () => mockClearMetadataCache(),
 }))
 
-import { deleteTableRow, insertTableRow, updateTableRow } from './mutations'
+import {
+  deleteTableRow,
+  deleteTableRows,
+  executeUserSql,
+  insertTableRow,
+  updateTableRow,
+} from './mutations'
 
 const tableWithPk: RelationStructure = {
   relation: {
@@ -85,6 +94,7 @@ beforeEach(() => {
   mockClientQuery.mockReset()
   mockRelease.mockReset()
   mockGetRelationStructure.mockReset()
+  mockClearMetadataCache.mockReset()
 })
 
 describe('insertTableRow', () => {
@@ -238,5 +248,65 @@ describe('deleteTableRow', () => {
     })
     expect(missingRes.ok).toBe(false)
     expect(mockClientQuery.mock.calls[2][0]).toBe('ROLLBACK')
+  })
+})
+
+describe('deleteTableRows (bulk)', () => {
+  it('deletes multiple rows by PK in one transaction and rolls back on count mismatch', async () => {
+    mockGetRelationStructure.mockResolvedValue(tableWithPk)
+    mockClientQuery
+      .mockResolvedValueOnce({}) // BEGIN
+      .mockResolvedValueOnce({ rowCount: 2 }) // DELETE
+      .mockResolvedValueOnce({}) // COMMIT
+
+    const okRes = await deleteTableRows({
+      schema: 'public',
+      table: 'users',
+      primaryKeys: [{ id: 1 }, { id: 2 }],
+    })
+    expect(okRes).toEqual({ ok: true, deletedCount: 2 })
+    expect(mockClientQuery.mock.calls[1]).toEqual([
+      'DELETE FROM "public"."users" WHERE ("id" = $1) OR ("id" = $2)',
+      [1, 2],
+    ])
+
+    mockClientQuery.mockReset()
+    mockClientQuery
+      .mockResolvedValueOnce({}) // BEGIN
+      .mockResolvedValueOnce({ rowCount: 1 }) // mismatch (expected 2)
+      .mockResolvedValueOnce({}) // ROLLBACK
+
+    const badRes = await deleteTableRows({
+      schema: 'public',
+      table: 'users',
+      primaryKeys: [{ id: 1 }, { id: 999 }],
+    })
+    expect(badRes.ok).toBe(false)
+    expect(mockClientQuery.mock.calls[2][0]).toBe('ROLLBACK')
+  })
+})
+
+describe('executeUserSql', () => {
+  it('switches session to READ WRITE, executes SQL, resets to READ ONLY, and clears cache on DDL', async () => {
+    mockClientQuery
+      .mockResolvedValueOnce({}) // SET READ WRITE
+      .mockResolvedValueOnce({
+        command: 'CREATE',
+        fields: [],
+        rows: [],
+        rowCount: null,
+      })
+      .mockResolvedValueOnce({}) // SET READ ONLY
+
+    const res = await executeUserSql('CREATE TABLE test_t (id int);')
+    expect(res.ok).toBe(true)
+    expect(mockClientQuery.mock.calls[0][0]).toBe(
+      'SET SESSION CHARACTERISTICS AS TRANSACTION READ WRITE'
+    )
+    expect(mockClientQuery.mock.calls[2][0]).toBe(
+      'SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY'
+    )
+    expect(mockClearMetadataCache).toHaveBeenCalledTimes(1)
+    expect(mockRelease).toHaveBeenCalledWith(false)
   })
 })

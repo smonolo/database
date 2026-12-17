@@ -7,6 +7,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
 } from 'react'
+import { useRouter } from 'next/navigation'
 import {
   AlertCircle,
   ArrowUp,
@@ -19,6 +20,7 @@ import {
 import { BasicMarkdown } from '@/components/BasicMarkdown'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { deriveSqlTabTitle, queueSqlDraft } from '@/lib/sql-tabs'
 import { cn, formatNumber } from '@/lib/utils'
 
 type ChatMeta = {
@@ -75,6 +77,7 @@ export function AiChatDrawer({
   activeSchema,
   activeTable,
 }: AiChatDrawerProps) {
+  const router = useRouter()
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [input, setInput] = useState('')
   const [streaming, setStreaming] = useState(false)
@@ -269,6 +272,15 @@ export function AiChatDrawer({
     }
   }
 
+  const handleOpenSql = (sql: string) => {
+    queueSqlDraft({
+      title: deriveSqlTabTitle(sql),
+      sql,
+    })
+    onClose()
+    router.push('/sql')
+  }
+
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
       <div
@@ -332,7 +344,8 @@ export function AiChatDrawer({
                 </p>
                 <p className="text-[12.5px] leading-relaxed text-muted">
                   Inspect schemas, tables, columns, indexes, and rows in
-                  read-only mode.
+                  read-only mode. Need to make changes? Ask for a query and open
+                  it in the SQL Console.
                 </p>
               </div>
               <div className="flex flex-col gap-2">
@@ -382,7 +395,10 @@ export function AiChatDrawer({
                           Querying database…
                         </span>
                       ) : (
-                        <BasicMarkdown content={msg.content} />
+                        <BasicMarkdown
+                          content={msg.content}
+                          onOpenSql={handleOpenSql}
+                        />
                       )}
                     </div>
 

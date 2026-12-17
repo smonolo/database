@@ -1,7 +1,10 @@
+'use client'
+
 import * as React from 'react'
+import { Check, Copy, Terminal } from 'lucide-react'
 
 type Block =
-  | { type: 'code'; content: string }
+  | { type: 'code'; lang: string; content: string }
   | { type: 'ul'; items: string[] }
   | { type: 'ol'; items: string[] }
   | { type: 'p'; lines: string[] }
@@ -16,6 +19,7 @@ function parseBlocks(text: string): Block[] {
 
     // Fenced code block
     if (line.trim().startsWith('```')) {
+      const lang = line.trim().slice(3).trim().toLowerCase()
       const codeLines: string[] = []
       i += 1
       while (i < lines.length && !lines[i].trim().startsWith('```')) {
@@ -23,7 +27,7 @@ function parseBlocks(text: string): Block[] {
         i += 1
       }
       if (i < lines.length) i += 1 // skip closing ```
-      blocks.push({ type: 'code', content: codeLines.join('\n') })
+      blocks.push({ type: 'code', lang, content: codeLines.join('\n') })
       continue
     }
 
@@ -124,7 +128,84 @@ function renderInline(text: string): React.ReactNode[] {
   return nodes
 }
 
-export function BasicMarkdown({ content }: { content: string }) {
+const SQL_LANGS = new Set(['sql', 'postgresql', 'postgres', 'pgsql'])
+
+function CodeBlock({
+  lang,
+  content,
+  onOpenSql,
+}: {
+  lang: string
+  content: string
+  onOpenSql?: (sql: string) => void
+}) {
+  const [copied, setCopied] = React.useState(false)
+  const isSql = SQL_LANGS.has(lang)
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(content)
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 1500)
+    } catch {}
+  }
+
+  if (isSql && onOpenSql) {
+    return (
+      <div className="overflow-hidden rounded-[0.5rem] border border-border bg-surface">
+        <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-border bg-surface-muted/60 px-2.5 py-1.5">
+          <span className="font-mono text-[10.5px] font-medium tracking-wider text-muted uppercase">
+            SQL
+          </span>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => void handleCopy()}
+              className="inline-flex h-6 items-center gap-1 rounded-[0.375rem] border border-border bg-surface px-2 text-[11px] font-medium text-muted transition-colors hover:border-border-strong hover:text-fg"
+            >
+              {copied ? (
+                <>
+                  <Check className="size-3" strokeWidth={2} />
+                  Copied
+                </>
+              ) : (
+                <>
+                  <Copy className="size-3" strokeWidth={1.75} />
+                  Copy
+                </>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenSql(content)}
+              className="inline-flex h-6 items-center gap-1 rounded-[0.375rem] bg-fg px-2 text-[11px] font-medium text-fg-inverse transition-opacity hover:opacity-90"
+            >
+              <Terminal className="size-3" strokeWidth={1.75} />
+              Open in SQL Console
+            </button>
+          </div>
+        </div>
+        <pre className="overflow-x-auto p-2.5 font-mono text-[12px] leading-relaxed text-fg">
+          <code>{content}</code>
+        </pre>
+      </div>
+    )
+  }
+
+  return (
+    <pre className="overflow-x-auto rounded-[0.5rem] border border-border bg-surface p-2.5 font-mono text-[12px] leading-relaxed text-fg">
+      <code>{content}</code>
+    </pre>
+  )
+}
+
+export function BasicMarkdown({
+  content,
+  onOpenSql,
+}: {
+  content: string
+  onOpenSql?: (sql: string) => void
+}) {
   const blocks = parseBlocks(content)
 
   return (
@@ -132,12 +213,12 @@ export function BasicMarkdown({ content }: { content: string }) {
       {blocks.map((block, idx) => {
         if (block.type === 'code') {
           return (
-            <pre
+            <CodeBlock
               key={idx}
-              className="overflow-x-auto rounded-[0.5rem] border border-border bg-surface p-2.5 font-mono text-[12px] leading-relaxed text-fg"
-            >
-              <code>{block.content}</code>
-            </pre>
+              lang={block.lang}
+              content={block.content}
+              onOpenSql={onOpenSql}
+            />
           )
         }
 

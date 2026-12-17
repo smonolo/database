@@ -102,7 +102,64 @@ export function getBaseUrl(request: Request): string {
     }
   }
 
+  const hostHeader = request.headers.get('host')?.trim()
+  if (hostHeader && VALID_HOST_RE.test(hostHeader)) {
+    try {
+      const reqProto =
+        rawProto === 'http' || rawProto === 'https'
+          ? `${rawProto}:`
+          : new URL(request.url).protocol
+      return new URL(`${reqProto}//${hostHeader}`).origin
+    } catch {
+      // Fall through
+    }
+  }
+
   return new URL(request.url).origin
+}
+
+export function isSameOriginRequest(request: Request): boolean {
+  const fetchSite = request.headers.get('sec-fetch-site')?.trim().toLowerCase()
+  if (fetchSite === 'cross-site') {
+    return false
+  }
+
+  const origin = request.headers.get('origin')?.trim()
+  if (!origin) return true
+  if (origin === 'null') {
+    return fetchSite === 'same-origin'
+  }
+
+  const allowedOrigins = new Set<string>()
+  allowedOrigins.add(getBaseUrl(request))
+
+  try {
+    const reqUrl = new URL(request.url)
+    allowedOrigins.add(reqUrl.origin)
+
+    const rawProto = request.headers
+      .get('x-forwarded-proto')
+      ?.split(',')[0]
+      ?.trim()
+      .toLowerCase()
+    const proto =
+      rawProto === 'http' || rawProto === 'https'
+        ? `${rawProto}:`
+        : reqUrl.protocol
+
+    for (const h of [
+      request.headers.get('host')?.trim(),
+      request.headers.get('x-forwarded-host')?.split(',')[0]?.trim(),
+    ]) {
+      if (h && VALID_HOST_RE.test(h)) {
+        try {
+          allowedOrigins.add(new URL(`${proto}//${h}`).origin)
+        } catch {}
+      }
+    }
+  } catch {}
+
+  return allowedOrigins.has(origin)
 }
 
 export function timingSafeEqualStr(a: string, b: string): boolean {

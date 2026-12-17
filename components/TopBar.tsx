@@ -34,6 +34,18 @@ export function TopBar({
     })
   }
 
+  const handleLogout = async () => {
+    try {
+      await fetch('/api/auth/logout', {
+        method: 'POST',
+        credentials: 'same-origin',
+        redirect: 'manual',
+      })
+    } finally {
+      window.location.assign('/login')
+    }
+  }
+
   return (
     <header className="flex h-13 shrink-0 items-center justify-between gap-3 border-b border-border bg-surface px-3 pt-[env(safe-area-inset-top)] sm:px-4">
       <div className="flex min-w-0 items-center gap-2.5">
@@ -94,17 +106,16 @@ export function TopBar({
           />
         </Button>
         <ThemeToggle />
-        <form action="/api/auth/logout" method="POST">
-          <Button
-            type="submit"
-            variant="ghost"
-            size="icon"
-            aria-label="Sign out"
-            title={`Sign out (${userEmail})`}
-          >
-            <LogOut className="size-4" strokeWidth={1.75} />
-          </Button>
-        </form>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label="Sign out"
+          title={`Sign out (${userEmail})`}
+          onClick={() => void handleLogout()}
+        >
+          <LogOut className="size-4" strokeWidth={1.75} />
+        </Button>
       </div>
     </header>
   )

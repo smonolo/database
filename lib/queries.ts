@@ -1,4 +1,5 @@
 import { getDatabaseUrl, getPool, parseConnectionMeta } from './db'
+import { clearSectionCache } from './sections'
 import type {
   ColumnInfo,
   ConstraintInfo,
@@ -8,6 +9,7 @@ import type {
   RelationStructure,
   RelationSummary,
   RelationType,
+  RlsPolicyInfo,
   SchemaSummary,
   TableDataResult,
 } from './types'
@@ -65,6 +67,7 @@ function getStructureCache() {
 export function clearMetadataCache(): void {
   globalCache.__dbOverviewCache?.clear()
   globalCache.__dbStructureCache?.clear()
+  clearSectionCache()
 }
 
 function isSystemSchema(name: string): boolean {
@@ -300,6 +303,9 @@ export async function getRelationStructure(
     relkind: string
     estimated_rows: string
     total_bytes: string | null
+    rls_enabled: boolean
+    rls_forced: boolean
+    view_def: string | null
   }>(
     `
     SELECT
@@ -311,7 +317,13 @@ export async function getRelationStructure(
       CASE
         WHEN c.relkind IN ('r', 'p', 'm') THEN pg_total_relation_size(c.oid)::text
         ELSE NULL
-      END AS total_bytes
+      END AS total_bytes,
+      c.relrowsecurity AS rls_enabled,
+      c.relforcerowsecurity AS rls_forced,
+      CASE
+        WHEN c.relkind IN ('v', 'm') THEN pg_get_viewdef(c.oid, true)
+        ELSE NULL
+      END AS view_def
     FROM pg_class c
     JOIN pg_namespace n ON n.oid = c.relnamespace
     WHERE n.nspname = $1
@@ -435,7 +447,7 @@ export async function getRelationStructure(
           con.contype::text AS contype,
           COALESCE(
             ARRAY(
-              SELECT a.attname
+              SELECT a.attname::text
               FROM unnest(con.conkey) WITH ORDINALITY AS k(attnum, ord)
               JOIN pg_attribute a ON a.attrelid = con.conrelid AND a.attnum = k.attnum
               ORDER BY k.ord
@@ -469,13 +481,41 @@ export async function getRelationStructure(
       )
     : Promise.resolve({ rows: [] })
 
-  const [columnsRes, pkRes, fkRes, indexesRes, constraintsRes] =
+  const policiesPromise =
+    includeDetails && (relRow.relkind === 'r' || relRow.relkind === 'p')
+      ? pool.query<{
+          name: string
+          permissive: string
+          roles: string[] | null
+          cmd: string
+          qual: string | null
+          with_check: string | null
+        }>(
+          `
+          SELECT
+            policyname::text AS name,
+            permissive::text AS permissive,
+            roles::text[] AS roles,
+            cmd::text AS cmd,
+            qual::text AS qual,
+            with_check::text AS with_check
+          FROM pg_policies
+          WHERE schemaname = $1
+            AND tablename = $2
+          ORDER BY policyname ASC
+          `,
+          [schema, table]
+        )
+      : Promise.resolve({ rows: [] })
+
+  const [columnsRes, pkRes, fkRes, indexesRes, constraintsRes, policiesRes] =
     await Promise.all([
       columnsPromise,
       pkPromise,
       fkPromise,
       indexesPromise,
       constraintsPromise,
+      policiesPromise,
     ])
 
   const pkSet = new Set(pkRes.rows.map(r => r.attname))
@@ -524,6 +564,17 @@ export async function getRelationStructure(
   const totalBytes =
     relRow.total_bytes !== null ? Number(relRow.total_bytes) || 0 : 0
 
+  const policies: RlsPolicyInfo[] = policiesRes.rows.map(p => ({
+    schema: relRow.schema,
+    table: relRow.name,
+    name: p.name,
+    permissive: p.permissive === 'PERMISSIVE',
+    roles: Array.isArray(p.roles) ? p.roles : [],
+    command: p.cmd,
+    usingExpr: p.qual,
+    withCheckExpr: p.with_check,
+  }))
+
   const structure: RelationStructure = {
     relation: {
       schema: relRow.schema,
@@ -537,6 +588,10 @@ export async function getRelationStructure(
     columns,
     indexes,
     constraints,
+    viewDefinition: relRow.view_def,
+    rlsEnabled: relRow.rls_enabled,
+    rlsForced: relRow.rls_forced,
+    policies,
   }
 
   cache.set(includeDetails ? fullCacheKey : lightCacheKey, {
@@ -554,80 +609,83 @@ export async function getRelationData(options: {
   sortColumn?: string
   sortDir?: 'asc' | 'desc'
   filter?: DataFilter | null
+  filters?: DataFilter[]
 }): Promise<TableDataResult> {
-  const { structure, pageSize, sortColumn, sortDir, filter } = options
+  const { structure, pageSize, sortColumn, sortDir, filter, filters } = options
   const page = Math.max(1, options.page)
   const columnMap = new Map(structure.columns.map(c => [c.name, c]))
   const pool = getPool()
 
   const qualified = `${quoteIdent(structure.relation.schema)}.${quoteIdent(structure.relation.name)}`
   const params: unknown[] = []
-  let whereSql = ''
-  let activeFilter = false
+  const whereParts: string[] = []
 
-  const filterColInfo = filter ? columnMap.get(filter.column) : undefined
-  if (filter && filterColInfo) {
-    const colIdent = quoteIdent(filter.column)
-    const val = filter.value ?? ''
+  const filterList: DataFilter[] =
+    filters && filters.length > 0 ? filters : filter ? [filter] : []
+
+  for (const f of filterList) {
+    const filterColInfo = columnMap.get(f.column)
+    if (!filterColInfo) continue
+    const colIdent = quoteIdent(f.column)
+    const val = f.value ?? ''
     const canCompareNatively = INDEXABLE_SCALAR_UDTS.has(filterColInfo.udtName)
 
-    switch (filter.operator) {
+    switch (f.operator) {
       case 'is_null':
-        whereSql = `WHERE ${colIdent} IS NULL`
-        activeFilter = true
+        whereParts.push(`${colIdent} IS NULL`)
         break
       case 'is_not_null':
-        whereSql = `WHERE ${colIdent} IS NOT NULL`
-        activeFilter = true
+        whereParts.push(`${colIdent} IS NOT NULL`)
         break
       case 'contains':
         if (val !== '') {
           params.push(`%${val}%`)
-          whereSql = `WHERE CAST(${colIdent} AS text) ILIKE $${params.length}`
-          activeFilter = true
+          whereParts.push(`CAST(${colIdent} AS text) ILIKE $${params.length}`)
         }
         break
       case 'starts_with':
         if (val !== '') {
           params.push(`${val}%`)
-          whereSql = `WHERE CAST(${colIdent} AS text) ILIKE $${params.length}`
-          activeFilter = true
+          whereParts.push(`CAST(${colIdent} AS text) ILIKE $${params.length}`)
         }
         break
       case 'equals':
         if (val !== '') {
           params.push(val)
-          whereSql = canCompareNatively
-            ? `WHERE ${colIdent} = $${params.length}`
-            : `WHERE CAST(${colIdent} AS text) = $${params.length}`
-          activeFilter = true
+          whereParts.push(
+            canCompareNatively
+              ? `${colIdent} = $${params.length}`
+              : `CAST(${colIdent} AS text) = $${params.length}`
+          )
         }
         break
       case 'not_equals':
         if (val !== '') {
           params.push(val)
-          whereSql = canCompareNatively
-            ? `WHERE ${colIdent} <> $${params.length}`
-            : `WHERE CAST(${colIdent} AS text) <> $${params.length}`
-          activeFilter = true
+          whereParts.push(
+            canCompareNatively
+              ? `${colIdent} <> $${params.length}`
+              : `CAST(${colIdent} AS text) <> $${params.length}`
+          )
         }
         break
       case 'gt':
         if (val !== '') {
           params.push(val)
-          whereSql = `WHERE ${colIdent} > $${params.length}`
-          activeFilter = true
+          whereParts.push(`${colIdent} > $${params.length}`)
         }
         break
       case 'lt':
         if (val !== '') {
           params.push(val)
-          whereSql = `WHERE ${colIdent} < $${params.length}`
-          activeFilter = true
+          whereParts.push(`${colIdent} < $${params.length}`)
         }
         break
     }
   }
+
+  const activeFilter = whereParts.length > 0
+  const whereSql = activeFilter ? `WHERE ${whereParts.join(' AND ')}` : ''
 
   let orderSql = ''
   if (sortColumn && columnMap.has(sortColumn)) {

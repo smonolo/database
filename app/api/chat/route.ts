@@ -6,18 +6,47 @@ import {
   buildSystemPrompt,
   createReadOnlyDatabaseTools,
 } from '@/lib/ai-tools'
-import { getBaseUrl } from '@/lib/auth'
+import { isSameOriginRequest } from '@/lib/auth'
 import { getDatabaseUrl } from '@/lib/db'
 import { getSession } from '@/lib/session'
 
 export const dynamic = 'force-dynamic'
+
+const MAX_HISTORY_MESSAGES = 8
+const MAX_OLDER_MESSAGE_CHARS = 1500
+const RATE_LIMIT_WINDOW_MS = 60_000
+const RATE_LIMIT_MAX_REQUESTS = 20
+
+const rateLimitMap = new Map<string, number[]>()
+
+function checkRateLimit(key: string): boolean {
+  const now = Date.now()
+  const timestamps = (rateLimitMap.get(key) ?? []).filter(
+    ts => now - ts < RATE_LIMIT_WINDOW_MS
+  )
+  if (timestamps.length >= RATE_LIMIT_MAX_REQUESTS) {
+    rateLimitMap.set(key, timestamps)
+    return false
+  }
+  timestamps.push(now)
+  rateLimitMap.set(key, timestamps)
+  return true
+}
+
+function sanitizeErrorMessage(err: unknown, fallback: string): string {
+  const raw = err instanceof Error ? err.message : fallback
+  return raw
+    .replace(/postgres(?:ql)?:\/\/[^\s'"]+/gi, 'postgresql://[redacted]')
+    .replace(/Bearer\s+\S+/gi, 'Bearer [redacted]')
+    .slice(0, 300)
+}
 
 const chatRequestSchema = z.object({
   messages: z
     .array(
       z.object({
         role: z.enum(['user', 'assistant']),
-        content: z.string().trim().min(1).max(4000),
+        content: z.string().trim().min(1).max(2500),
       })
     )
     .min(1)
@@ -29,6 +58,22 @@ const chatRequestSchema = z.object({
     })
     .optional(),
 })
+
+function compactMessages(
+  messages: { role: 'user' | 'assistant'; content: string }[]
+) {
+  const recent = messages.slice(-MAX_HISTORY_MESSAGES)
+  return recent.map((m, idx) => {
+    const isLast = idx === recent.length - 1
+    if (isLast || m.content.length <= MAX_OLDER_MESSAGE_CHARS) {
+      return m
+    }
+    return {
+      role: m.role,
+      content: `${m.content.slice(0, MAX_OLDER_MESSAGE_CHARS)}…`,
+    }
+  })
+}
 
 function extractGatewayCost(metadata: unknown): number | null {
   if (!metadata || typeof metadata !== 'object') return null
@@ -49,10 +94,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
-  const baseUrl = getBaseUrl(request)
-  const origin = request.headers.get('origin')
-  if (origin && origin !== baseUrl) {
+  if (!isSameOriginRequest(request)) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  }
+
+  if (!checkRateLimit(session.email)) {
+    return NextResponse.json(
+      { error: 'Too many requests. Please wait a moment before trying again.' },
+      { status: 429 }
+    )
   }
 
   if (!getDatabaseUrl()) {
@@ -98,10 +148,11 @@ export async function POST(request: Request) {
     const result = streamText({
       model: AI_MODEL,
       system: buildSystemPrompt(parsed.data.context),
-      messages: parsed.data.messages.slice(-10),
+      messages: compactMessages(parsed.data.messages),
       tools: createReadOnlyDatabaseTools(),
-      stopWhen: stepCountIs(6),
+      stopWhen: stepCountIs(5),
       maxOutputTokens: 1024,
+      abortSignal: request.signal,
       providerOptions: {
         openai: {
           reasoningEffort: 'medium',
@@ -151,9 +202,12 @@ export async function POST(request: Request) {
             costUsd,
           })
         } catch (err) {
-          const message =
-            err instanceof Error ? err.message : 'Stream interrupted.'
-          send({ t: 'e', error: message })
+          if (!request.signal.aborted) {
+            send({
+              t: 'e',
+              error: sanitizeErrorMessage(err, 'Stream interrupted.'),
+            })
+          }
         } finally {
           controller.close()
         }
@@ -167,8 +221,9 @@ export async function POST(request: Request) {
       },
     })
   } catch (err) {
-    const message =
-      err instanceof Error ? err.message : 'Failed to reach AI Gateway.'
-    return NextResponse.json({ error: message }, { status: 502 })
+    return NextResponse.json(
+      { error: sanitizeErrorMessage(err, 'Failed to reach AI Gateway.') },
+      { status: 502 }
+    )
   }
 }

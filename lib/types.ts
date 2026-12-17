@@ -1,3 +1,6 @@
+export type ExplorerSection =
+  'data' | 'sql' | 'roles' | 'permissions' | 'functions' | 'types' | 'activity'
+
 export type RelationType = 'table' | 'view' | 'materialized_view'
 
 export type ConnectionMeta = {
@@ -75,6 +78,10 @@ export type RelationStructure = {
   columns: ColumnInfo[]
   indexes: IndexInfo[]
   constraints: ConstraintInfo[]
+  viewDefinition?: string | null
+  rlsEnabled?: boolean
+  rlsForced?: boolean
+  policies?: RlsPolicyInfo[]
 }
 
 export type FilterOperator =
@@ -103,3 +110,157 @@ export type TableDataResult = {
   durationMs: number
   filterError?: string
 }
+
+export type RoleInfo = {
+  name: string
+  canLogin: boolean
+  isSuperuser: boolean
+  createDb: boolean
+  createRole: boolean
+  replication: boolean
+  bypassRls: boolean
+  connLimit: number
+  validUntil: string | null
+  memberOf: string[]
+}
+
+export type TableGrantInfo = {
+  grantee: string
+  schema: string
+  table: string
+  privileges: string[]
+  grantable: boolean
+}
+
+export type SchemaGrantInfo = {
+  schema: string
+  owner: string
+  acl: string[]
+}
+
+export type RlsPolicyInfo = {
+  schema: string
+  table: string
+  name: string
+  permissive: boolean
+  roles: string[]
+  command: string
+  usingExpr: string | null
+  withCheckExpr: string | null
+}
+
+export type RlsTableStatus = {
+  schema: string
+  table: string
+  rlsEnabled: boolean
+  rlsForced: boolean
+  policyCount: number
+}
+
+export type PermissionsData = {
+  tableGrants: TableGrantInfo[]
+  schemaGrants: SchemaGrantInfo[]
+  rlsPolicies: RlsPolicyInfo[]
+  rlsTables: RlsTableStatus[]
+}
+
+export type FunctionInfo = {
+  schema: string
+  name: string
+  kind: 'function' | 'procedure'
+  language: string
+  arguments: string
+  returnType: string
+  securityDefiner: boolean
+  volatility: string
+  definition: string | null
+}
+
+export type TriggerInfo = {
+  schema: string
+  table: string
+  name: string
+  timing: string
+  events: string[]
+  functionName: string
+  enabled: boolean
+}
+
+export type FunctionsData = {
+  functions: FunctionInfo[]
+  triggers: TriggerInfo[]
+}
+
+export type CustomTypeInfo = {
+  schema: string
+  name: string
+  kind: 'enum' | 'domain' | 'composite' | 'range'
+  values: string[]
+  definition: string | null
+}
+
+export type SequenceInfo = {
+  schema: string
+  name: string
+  dataType: string
+  lastValue: string | null
+  incrementBy: string
+  minValue: string
+  maxValue: string
+  cycle: boolean
+}
+
+export type TypesData = {
+  types: CustomTypeInfo[]
+  sequences: SequenceInfo[]
+}
+
+export type ConnectionActivityInfo = {
+  pid: number
+  user: string
+  applicationName: string
+  clientAddr: string
+  state: string
+  duration: string
+  query: string
+}
+
+export type ExtensionInfo = {
+  name: string
+  version: string
+  schema: string
+  description: string | null
+}
+
+export type TableHealthInfo = {
+  schema: string
+  table: string
+  liveTuples: number
+  deadTuples: number
+  seqScan: number
+  idxScan: number
+  lastVacuum: string | null
+  lastAnalyze: string | null
+}
+
+export type ActivityData = {
+  connections: ConnectionActivityInfo[]
+  extensions: ExtensionInfo[]
+  tableHealth: TableHealthInfo[]
+}
+
+export type SqlExecutionResult =
+  | {
+      ok: true
+      command: string
+      columns: string[]
+      rows: Record<string, unknown>[]
+      rowCount: number | null
+      truncated: boolean
+      durationMs: number
+    }
+  | {
+      ok: false
+      error: string
+      durationMs: number
+    }
