@@ -5,7 +5,8 @@ A minimal, read-only PostgreSQL web explorer built with Next.js App Router — n
 ## Features
 
 - **Mandatory Google login with email allowlist**: Every route is protected via Google OAuth 2.0 (PKCE + signed `HttpOnly` session cookies). Access is **default-deny** — no email can sign in unless explicitly listed in `ALLOWED_EMAILS`.
-- **Read-only by design**: Enforces PostgreSQL `default_transaction_read_only=on` on every connection and uses parameterized queries with validated identifiers.
+- **Read-only AI Assistant**: Built-in chat powered by Vercel AI Gateway (`openai/gpt-6-luna`) that can inspect schemas, tables, structure, and rows using the exact same read-only queries as the UI — never allowed to mutate data or run arbitrary SQL.
+- **Row-level CRUD on tables**: Create, edit, and delete rows on tables with a primary key (using explicit `BEGIN READ WRITE` transactions), while schemas, views, indexes, and constraints stay strictly read-only.
 - **Schema & object browser**: Browse schemas, tables, views, and materialized views with estimated row counts and sizes.
 - **DynamoDB-style item explorer**: Paginated data grid with column sorting, per-column filtering (`contains`, `equals`, `not equals`, `starts with`, `>`, `<`, `is null`, `is not null`), and a slide-over **Item details** inspector with Fields & JSON views.
 - **Structure inspector**: View columns (with PK/FK badges and clickable foreign key links), indexes, and constraints.
@@ -29,6 +30,7 @@ A minimal, read-only PostgreSQL web explorer built with Next.js App Router — n
    GOOGLE_CLIENT_SECRET="..."
    AUTH_SECRET="..." # generate with: openssl rand -base64 32
    ALLOWED_EMAILS="you@example.com"
+   AI_GATEWAY_API_KEY="..." # Vercel AI Gateway key for AI Assistant
    ```
 
    > **Note:** If `ALLOWED_EMAILS` is empty or unset, no email is allowed to log in.

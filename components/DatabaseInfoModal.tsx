@@ -75,7 +75,7 @@ export function DatabaseInfoModal({
       value: (
         <Badge variant="muted" className="gap-1">
           <Lock className="size-3" strokeWidth={1.75} />
-          Read-only
+          Rows R/W · Schema R/O
         </Badge>
       ),
     },

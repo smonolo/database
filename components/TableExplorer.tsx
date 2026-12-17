@@ -136,6 +136,7 @@ export function TableExplorer({
           key={`${relation.schema}.${relation.name}`}
           schema={relation.schema}
           table={relation.name}
+          relationType={relation.type}
           columns={columns}
           data={data}
           sortColumn={sortColumn}

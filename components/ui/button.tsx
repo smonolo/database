@@ -13,6 +13,7 @@ const buttonVariants = cva(
           'border-border bg-surface text-fg hover:border-border-strong hover:bg-surface-hover',
         ghost:
           'bg-transparent text-muted hover:text-fg hover:bg-surface-muted/60',
+        destructive: 'bg-danger text-white hover:opacity-85',
       },
       size: {
         default: 'h-9 rounded-[0.75rem] px-3.5',

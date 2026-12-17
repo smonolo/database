@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { AiChatDrawer } from '@/components/AiChatDrawer'
 import { DatabaseInfoModal } from '@/components/DatabaseInfoModal'
 import { DatabaseOverview } from '@/components/DatabaseOverview'
 import { Sidebar } from '@/components/Sidebar'
@@ -26,6 +27,7 @@ export function ExplorerShell({
 }: ExplorerShellProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [infoOpen, setInfoOpen] = useState(false)
+  const [chatOpen, setChatOpen] = useState(false)
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -34,6 +36,7 @@ export function ExplorerShell({
         userEmail={userEmail}
         onOpenMobileMenu={() => setMobileMenuOpen(true)}
         onOpenInfo={() => setInfoOpen(true)}
+        onOpenChat={() => setChatOpen(true)}
       />
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <Sidebar
@@ -60,6 +63,12 @@ export function ExplorerShell({
         onClose={() => setInfoOpen(false)}
         overview={overview}
         userEmail={userEmail}
+      />
+      <AiChatDrawer
+        open={chatOpen}
+        onClose={() => setChatOpen(false)}
+        activeSchema={activeSchema}
+        activeTable={activeTable}
       />
     </div>
   )

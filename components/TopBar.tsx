@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useTransition } from 'react'
-import { Info, LogOut, Menu, RefreshCw } from 'lucide-react'
+import { Info, LogOut, Menu, RefreshCw, Sparkles } from 'lucide-react'
 import { refreshMetadata } from '@/app/actions'
 import { ThemeToggle } from '@/components/ThemeToggle'
 import { Button } from '@/components/ui/button'
@@ -14,6 +14,7 @@ type TopBarProps = {
   userEmail: string
   onOpenMobileMenu: () => void
   onOpenInfo: () => void
+  onOpenChat: () => void
 }
 
 export function TopBar({
@@ -21,6 +22,7 @@ export function TopBar({
   userEmail,
   onOpenMobileMenu,
   onOpenInfo,
+  onOpenChat,
 }: TopBarProps) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
@@ -60,6 +62,15 @@ export function TopBar({
       </div>
 
       <div className="flex items-center gap-1">
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="AI Assistant"
+          title="AI Assistant"
+          onClick={onOpenChat}
+        >
+          <Sparkles className="size-4" strokeWidth={1.75} />
+        </Button>
         <Button
           variant="ghost"
           size="icon"

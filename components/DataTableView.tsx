@@ -13,8 +13,10 @@ import {
   Filter,
   KeyRound,
   Link2,
+  Plus,
   X,
 } from 'lucide-react'
+import { RowFormDrawer } from '@/components/RowFormDrawer'
 import { RowInspector } from '@/components/RowInspector'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -23,6 +25,7 @@ import type {
   ColumnInfo,
   DataFilter,
   FilterOperator,
+  RelationType,
   TableDataResult,
 } from '@/lib/types'
 import { buildExplorerUrl, cn, formatNumber } from '@/lib/utils'
@@ -43,6 +46,7 @@ const PAGE_SIZES = [25, 50, 100]
 type DataTableViewProps = {
   schema: string
   table: string
+  relationType: RelationType
   columns: ColumnInfo[]
   data: TableDataResult
   sortColumn?: string
@@ -88,6 +92,7 @@ function renderCell(value: unknown) {
 export function DataTableView({
   schema,
   table,
+  relationType,
   columns,
   data,
   sortColumn,
@@ -97,7 +102,9 @@ export function DataTableView({
 }: DataTableViewProps) {
   const router = useRouter()
   const [selectedRowIndex, setSelectedRowIndex] = useState<number | null>(null)
+  const [createOpen, setCreateOpen] = useState(false)
   const [mobileFilterOpen, setMobileFilterOpen] = useState(Boolean(filter))
+  const isTable = relationType === 'table'
 
   const defaultCol = filter?.column || columns[0]?.name || ''
   const [draftCol, setDraftCol] = useState(defaultCol)
@@ -229,6 +236,12 @@ export function DataTableView({
               Clear
             </Button>
           ) : null}
+          {isTable ? (
+            <Button type="button" size="xs" onClick={() => setCreateOpen(true)}>
+              <Plus className="size-3.5" strokeWidth={2} />
+              New
+            </Button>
+          ) : null}
         </div>
 
         <form
@@ -283,7 +296,7 @@ export function DataTableView({
             />
           ) : null}
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 sm:ml-auto">
             <Button
               type="submit"
               size="sm"
@@ -301,6 +314,18 @@ export function DataTableView({
               >
                 <X className="size-3.5" strokeWidth={1.75} />
                 Clear
+              </Button>
+            ) : null}
+            {isTable ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="hidden sm:inline-flex"
+                onClick={() => setCreateOpen(true)}
+              >
+                <Plus className="size-3.5" strokeWidth={2} />
+                New item
               </Button>
             ) : null}
           </div>
@@ -505,10 +530,22 @@ export function DataTableView({
         rows={data.rows}
         selectedIndex={selectedRowIndex}
         columns={columns}
-        tableName={`${schema}.${table}`}
+        schema={schema}
+        table={table}
+        relationType={relationType}
         onClose={() => setSelectedRowIndex(null)}
         onSelectIndex={setSelectedRowIndex}
       />
+
+      {isTable ? (
+        <RowFormDrawer
+          open={createOpen}
+          schema={schema}
+          table={table}
+          columns={columns}
+          onClose={() => setCreateOpen(false)}
+        />
+      ) : null}
     </div>
   )
 }
