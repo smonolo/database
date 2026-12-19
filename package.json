@@ -1,7 +1,17 @@
 {
   "name": "database",
   "version": "0.1.0",
+  "description": "A minimal PostgreSQL web explorer and admin console built with Next.js App Router, protected by Google OAuth with email allowlisting.",
+  "license": "MIT",
   "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/smonolo/database.git"
+  },
+  "homepage": "https://github.com/smonolo/database#readme",
+  "bugs": {
+    "url": "https://github.com/smonolo/database/issues"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
