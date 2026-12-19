@@ -53,56 +53,48 @@ const SECTION_ITEMS: {
   id: ExplorerSection
   label: string
   shortLabel: string
-  description: string
   icon: React.ComponentType<{ className?: string; strokeWidth?: number }>
 }[] = [
   {
     id: 'data',
     label: 'Data',
     shortLabel: 'Data',
-    description: 'Schemas, tables & rows',
     icon: Database,
   },
   {
     id: 'sql',
     label: 'SQL Console',
     shortLabel: 'SQL',
-    description: 'Run custom SQL queries',
     icon: Terminal,
   },
   {
     id: 'roles',
     label: 'Roles & Users',
     shortLabel: 'Roles',
-    description: 'Logins, attributes & memberships',
     icon: Users,
   },
   {
     id: 'permissions',
     label: 'Permissions',
     shortLabel: 'Permissions',
-    description: 'Table & schema grants',
     icon: Shield,
   },
   {
     id: 'functions',
     label: 'Functions & Triggers',
     shortLabel: 'Functions',
-    description: 'Stored routines & triggers',
     icon: Code2,
   },
   {
     id: 'types',
     label: 'Types & Sequences',
     shortLabel: 'Types',
-    description: 'Enums, domains & sequences',
     icon: Shapes,
   },
   {
     id: 'activity',
     label: 'Activity & System',
     shortLabel: 'Activity',
-    description: 'Connections, storage & extensions',
     icon: Activity,
   },
 ]
@@ -241,7 +233,7 @@ export function Sidebar({
         aria-label="Database sections"
         className="flex-1 overflow-y-auto p-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
       >
-        <ul className="flex flex-col gap-1">
+        <ul className="flex flex-col gap-0.5">
           {SECTION_ITEMS.map(item => {
             const Icon = item.icon
             const isCurrent = item.id === activeSection
@@ -261,24 +253,13 @@ export function Sidebar({
                   <button
                     type="button"
                     onClick={() => setSidebarView('section')}
-                    className="flex min-h-[48px] w-full items-center gap-2.5 rounded-[0.75rem] bg-surface-muted px-3 py-2 text-left text-fg transition-colors hover:bg-surface-muted/80"
+                    className="flex min-h-10 w-full items-center gap-2.5 rounded-[0.625rem] bg-surface-muted px-2.5 py-2 text-left text-[13px] font-medium text-fg transition-colors hover:bg-surface-muted/80 sm:min-h-9"
                   >
                     <Icon
-                      className="size-5 shrink-0 text-fg"
+                      className="size-4 shrink-0 text-fg"
                       strokeWidth={1.75}
                     />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13px] font-semibold">
-                        {item.label}
-                      </span>
-                      <span className="block truncate text-[11px] text-muted">
-                        {item.description}
-                      </span>
-                    </span>
-                    <ChevronRight
-                      className="size-3.5 shrink-0 text-muted"
-                      strokeWidth={1.75}
-                    />
+                    <span className="truncate">{item.label}</span>
                   </button>
                 ) : (
                   <Link
@@ -287,24 +268,13 @@ export function Sidebar({
                       setSidebarView('section')
                       onCloseMobile()
                     }}
-                    className="flex min-h-[48px] w-full items-center gap-2.5 rounded-[0.75rem] px-3 py-2 text-left text-fg transition-colors hover:bg-surface-hover"
+                    className="flex min-h-10 w-full items-center gap-2.5 rounded-[0.625rem] px-2.5 py-2 text-left text-[13px] text-fg transition-colors hover:bg-surface-hover sm:min-h-9"
                   >
                     <Icon
-                      className="size-5 shrink-0 text-muted"
+                      className="size-4 shrink-0 text-muted"
                       strokeWidth={1.75}
                     />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13px] font-medium">
-                        {item.label}
-                      </span>
-                      <span className="block truncate text-[11px] text-muted">
-                        {item.description}
-                      </span>
-                    </span>
-                    <ChevronRight
-                      className="size-3.5 shrink-0 text-placeholder"
-                      strokeWidth={1.75}
-                    />
+                    <span className="truncate">{item.label}</span>
                   </Link>
                 )}
               </li>
