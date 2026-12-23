@@ -7,7 +7,6 @@ import {
   Activity,
   ChevronDown,
   ChevronLeft,
-  ChevronRight,
   Code2,
   Database,
   Eye,
@@ -198,35 +197,16 @@ export function Sidebar({
 
   const renderRootSidebar = () => (
     <div className="flex h-full flex-col bg-surface">
-      <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border px-3">
-        <span className="text-[11px] font-semibold tracking-wide text-muted uppercase">
-          Sections
-        </span>
-        <div className="flex items-center gap-1">
-          {currentSectionMeta ? (
-            <button
-              type="button"
-              onClick={() => setSidebarView('section')}
-              className="inline-flex h-7 items-center gap-1 rounded-[0.5rem] px-2 text-[12px] font-medium text-fg transition-colors hover:bg-surface-hover"
-              title={`Return to ${currentSectionMeta.label}`}
-            >
-              <span>{currentSectionMeta.shortLabel}</span>
-              <ChevronRight
-                className="size-3.5 text-muted"
-                strokeWidth={1.75}
-              />
-            </button>
-          ) : null}
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-7 w-7 lg:hidden"
-            aria-label="Close sidebar"
-            onClick={onCloseMobile}
-          >
-            <X className="size-4" />
-          </Button>
-        </div>
+      <div className="flex h-11 shrink-0 items-center justify-end border-b border-border px-2.5 lg:hidden">
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-7 w-7"
+          aria-label="Close sidebar"
+          onClick={onCloseMobile}
+        >
+          <X className="size-4" />
+        </Button>
       </div>
 
       <nav
@@ -286,29 +266,24 @@ export function Sidebar({
   )
 
   const renderSectionHeader = () => (
-    <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border px-2.5">
+    <div className="flex h-11 shrink-0 items-center gap-1 border-b border-border px-2">
       <button
         type="button"
         onClick={() => setSidebarView('root')}
-        className="inline-flex h-7 items-center gap-1 rounded-[0.5rem] px-1.5 text-[12px] font-medium text-muted transition-colors hover:bg-surface-hover hover:text-fg"
+        className="flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded-[0.625rem] px-2 text-[12.5px] font-medium text-muted transition-colors hover:bg-surface-hover hover:text-fg"
       >
-        <ChevronLeft className="size-3.5" strokeWidth={1.75} />
-        <span>Back</span>
+        <ChevronLeft className="size-4 shrink-0" strokeWidth={1.75} />
+        <span className="truncate">Back</span>
       </button>
-      <div className="flex min-w-0 items-center gap-1.5">
-        <span className="truncate text-[12px] font-semibold text-fg">
-          {currentSectionMeta?.shortLabel}
-        </span>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-7 w-7 lg:hidden"
-          aria-label="Close sidebar"
-          onClick={onCloseMobile}
-        >
-          <X className="size-4" />
-        </Button>
-      </div>
+      <Button
+        variant="ghost"
+        size="icon"
+        className="h-7 w-7 shrink-0 lg:hidden"
+        aria-label="Close sidebar"
+        onClick={onCloseMobile}
+      >
+        <X className="size-4" />
+      </Button>
     </div>
   )
 
